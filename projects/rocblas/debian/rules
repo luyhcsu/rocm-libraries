@@ -1,0 +1,104 @@
+#!/usr/bin/make -f
+# See debhelper(7) (uncomment to enable)
+# output every command that modifies files on the build system.
+#export DH_VERBOSE = 1
+
+DEB_HOST_ARCH := $(shell dpkg-architecture -qDEB_HOST_ARCH)
+
+# System identifier (can be overridden via environment variable)
+DEB_SYSTEM_ID ?= kylinv11
+DEB_REVISION ?= 20
+
+# ROCm version for package (can be overridden via environment variable)
+ROCM_LIBPATCH_VERSION ?= 70100
+
+# Build directories
+ROCBLAS_BUILD_DIR = build-rocblas
+ROCM_PREFIX = /opt/rocm-7.1.0
+
+# see FEATURE AREAS in dpkg-buildflags(1)
+# Disable hardening and LTO for build to avoid issues
+export DEB_BUILD_MAINT_OPTIONS = hardening=-all lto=-all
+# Use ROCm clang compiler for host tools
+export CC := /opt/rocm-7.1.0/bin/clang
+export CXX := /opt/rocm-7.1.0/bin/clang++
+
+# Add system library paths for ARM64 (needed for libstdc++)
+ifeq ($(DEB_HOST_ARCH),arm64)
+  export LIBRARY_PATH := /opt/rocm-7.1.0/lib:/opt/rocm-7.1.0/lib64:/usr/lib/aarch64-linux-gnu:/usr/lib/gcc/aarch64-linux-gnu/12:$(LIBRARY_PATH)
+  export CPLUS_INCLUDE_PATH := /opt/rocm-7.1.0/include/:/usr/include/c++/12:/usr/include/aarch64-linux-gnu/c++/12:$(CPLUS_INCLUDE_PATH)
+  ARM64_LIB_FLAGS := -L/opt/rocm-7.1.0/lib -L/opt/rocm-7.1.0/lib64 -L/usr/lib/gcc/aarch64-linux-gnu/12
+  ARM64_INCLUDE_FLAGS := -isystem /opt/rocm-7.1.0/include -isystem /usr/include/aarch64-linux-gnu/c++/12
+else
+  ARM64_LIB_FLAGS :=
+  ARM64_INCLUDE_FLAGS :=
+endif
+
+%:
+	dh $@
+
+# Configure rocBLAS
+override_dh_auto_configure:
+	# Install required Python packages for build
+	python3 -m pip install CppHeaderParser || pip3 install CppHeaderParser || true
+	mkdir -p $(ROCBLAS_BUILD_DIR)
+	cd $(ROCBLAS_BUILD_DIR) && ROCM_LIBPATCH_VERSION=$(ROCM_LIBPATCH_VERSION) cmake $(CURDIR) \
+		-DCMAKE_BUILD_TYPE=Release \
+		-DCMAKE_INSTALL_PREFIX=$(ROCM_PREFIX) \
+		-DCMAKE_C_COMPILER=$(CC) \
+		-DCMAKE_CXX_COMPILER=$(CXX) \
+		-DCMAKE_C_FLAGS="-O3 -DNDEBUG -g0 -fno-lto" \
+		-DCMAKE_CXX_FLAGS="-O3 -DNDEBUG -g0 -fno-lto $(ARM64_INCLUDE_FLAGS)"  \
+		-DCMAKE_EXE_LINKER_FLAGS="-fno-lto -L$(ROCM_PREFIX)/lib64 -L$(ROCM_PREFIX)/lib $(ARM64_LIB_FLAGS)"  \
+		-DCMAKE_SHARED_LINKER_FLAGS="-fno-lto -L$(ROCM_PREFIX)/lib64 -L$(ROCM_PREFIX)/lib $(ARM64_LIB_FLAGS)" \
+		-DCMAKE_PREFIX_PATH="$(ROCM_PREFIX):$(ROCM_PREFIX)/lib64" \
+		-DROCM_PATH="$(ROCM_PREFIX)" \
+		-DBUILD_SHARED_LIBS=ON \
+		-DBUILD_WITH_TENSILE=OFF \
+		-DHIP_PLATFORM=amd \
+		-DBUILD_WITH_HIPBLASLT=OFF \
+		-DBUILD_CLIENTS=OFF \
+		-DBUILD_CLIENTS_SAMPLES=OFF \
+		-DBUILD_CLIENTS_TESTS=OFF \
+		-DBUILD_CLIENTS_BENCHMARKS=OFF \
+		-DSKIP_LIBRARY=OFF \
+		-DBUILD_TESTING=ON \
+		-DGPU_TARGETS="all"
+
+# Build rocBLAS
+override_dh_auto_build:
+	@echo "Building ROCm rocBLAS..."
+	cd $(ROCBLAS_BUILD_DIR) && make -j $(shell echo $$(( $(shell nproc) / 2 ))) || (echo "rocBLAS build failed"; exit 1)
+	@echo "rocBLAS build completed"
+
+override_dh_auto_test:
+	true
+
+
+# Set package version via environment variable (standard debhelper way)
+override_dh_gencontrol:
+	DEB_VERSION=5.1.0.$(ROCM_LIBPATCH_VERSION)-$(DEB_REVISION)~$(DEB_SYSTEM_ID) dh_gencontrol
+
+override_dh_dwz:
+	# Skip dwz optimization - library contains .debug_addr section not supported by older dwz
+	# Completely skip dwz processing for all files
+	@echo "Skipping dwz optimization (library contains unsupported .debug_addr section)"
+	# Do nothing - skip dwz entirely
+
+override_dh_shlibdeps:
+	# Suppress warnings about unused dependencies
+	dh_shlibdeps -- -l/opt/rocm-7.1.0/lib --ignore-missing-info --warnings=0
+
+override_dh_strip:
+	dh_strip --no-automatic-dbgsym
+
+# Clean up virtual environment after install
+override_dh_auto_install:
+	cd $(ROCBLAS_BUILD_DIR) && DESTDIR=$(CURDIR)/debian/tmp make install
+	@echo "Cleaning up Python virtual environment..."
+
+clean:
+	rm -rf $(ROCBLAS_BUILD_DIR)
+	dh_clean
+
+

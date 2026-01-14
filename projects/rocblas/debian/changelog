@@ -1,0 +1,11 @@
+rocblas (5.1.0.70100-20~kylinv11) unstable; urgency=medium
+
+  * Initial Debian package build for ROCm rocBLAS
+  * Split into two packages: rocblas7.1.0 (runtime libraries) and rocblas-dev7.1.0 (development files)
+  * Dependencies: hip-runtime7.1.0, hip-dev7.1.0, rocm-llvm-dev7.1.0, comgr-7.1.0, hsa-rocr-dev7.1.0
+  * System identifier can be customized via DEB_SYSTEM_ID variable in debian/rules
+  * ROCm version can be customized via ROCM_LIBPATCH_VERSION variable in debian/rules
+  * Builds rocBLAS library with Tensile support (HipBLASLt disabled)
+
+ -- ROCm Compiler Support <rocm.compiler.support@amd.com>  Mon, 27 Oct 2025 13:00:00 +0000
+

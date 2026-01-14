@@ -1,0 +1,48 @@
+Source: rocblas
+Section: devel
+Priority: optional
+Maintainer: ROCm Compiler Support <rocm.compiler.support@amd.com>
+Build-Depends: debhelper (>= 13),
+               ninja-build,
+               perl,
+               git,
+               python3,
+               python3-pip,
+               python3-setuptools,
+               rocm-llvm-dev7.1.0,
+               hip-runtime7.1.0,
+               rocm-cmake7.1.0,
+               hip-dev7.1.0,
+               rocm-device-libs7.1.0,
+               comgr-7.1.0,
+               hsa-rocr-dev7.1.0,
+               libnuma-dev,
+               libtinfo-dev | libtinfo6,
+               zlib1g-dev
+Standards-Version: 4.6.2
+Homepage: https://github.com/ROCm/rocBLAS
+
+Package: rocblas7.1.0
+Architecture: amd64 arm64
+Section: devel
+Priority: optional
+Depends: ${shlibs:Depends}, ${misc:Depends},
+         rocm-core7.1.0,
+         hip-runtime7.1.0,
+         hsa-rocr7.1.0,
+         comgr-7.1.0
+Description: ROCm rocBLAS runtime library
+ Library providing BLAS routines optimized for AMD GPUs.
+ This package contains the rocBLAS runtime shared libraries.
+
+Package: rocblas-dev7.1.0
+Architecture: amd64 arm64
+Section: devel
+Priority: optional
+Depends: ${misc:Depends},
+         rocblas7.1.0 (= ${binary:Version}),
+         hip-dev7.1.0
+Description: ROCm rocBLAS development files
+ Development files for building applications using rocBLAS on AMD platforms.
+ This package contains rocBLAS development headers and CMake configuration files.
+

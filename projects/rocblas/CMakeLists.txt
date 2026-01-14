@@ -77,6 +77,8 @@ rocm_setup_version( VERSION ${VERSION_STRING} )
 # Users may override HIP path by specifying their own in CMAKE_MODULE_PATH
 # NOTE:  workaround until llvm & hip cmake modules fixes symlink logic in their config files; remove when fixed
 list( APPEND CMAKE_PREFIX_PATH ${ROCM_PATH}/llvm ${ROCM_PATH} ${ROCM_PATH}/hip /opt/rocm/llvm /opt/rocm /opt/rocm/hip )
+# Set library search paths for rocm_check_target_ids
+set(CMAKE_REQUIRED_FLAGS "${CMAKE_REQUIRED_FLAGS} -L${ROCM_PATH}/lib64 -L${ROCM_PATH}/lib")
 
 # setting target list based on ROCm version
 if (NOT BUILD_ADDRESS_SANITIZER)
