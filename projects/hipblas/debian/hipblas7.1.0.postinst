@@ -1,0 +1,4 @@
+
+            echo "/opt/rocm-7.1.0/lib" > /etc/ld.so.conf.d/hipblas.conf
+            ldconfig
+        

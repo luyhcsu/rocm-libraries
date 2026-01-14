@@ -1,0 +1,54 @@
+Source: hipblas
+Section: devel
+Priority: optional
+Maintainer: ROCm Compiler Support <rocm.compiler.support@amd.com>
+Build-Depends: debhelper (>= 13),
+               cmake,
+               ninja-build,
+               perl,
+               git,
+               python3,
+               python3-pip,
+               python3-setuptools,
+               rocm-llvm-dev7.1.0,
+               hip-runtime7.1.0,
+               hip-dev7.1.0,
+               rocm-device-libs7.1.0,
+               comgr-7.1.0,
+               hsa-rocr-dev7.1.0,
+               rocblas-dev7.1.0,
+               hipblas-common-dev7.1.0 (>= 1.3.0),
+               libnuma-dev,
+               libtinfo-dev | libtinfo6,
+               zlib1g-dev,
+               gfortran
+Standards-Version: 4.6.2
+Homepage: https://github.com/ROCm/hipBLAS
+
+Package: hipblas7.1.0
+Architecture: amd64 arm64
+Section: devel
+Priority: optional
+Depends: ${shlibs:Depends}, ${misc:Depends},
+         rocm-core7.1.0,
+         hip-runtime7.1.0,
+         hsa-rocr7.1.0,
+         comgr-7.1.0,
+         rocblas7.1.0,
+         hipblas-common-dev7.1.0 (>= 1.3.0)
+Description: ROCm hipBLAS runtime library
+ Library providing BLAS routines marshalling layer for AMD GPUs.
+ This package contains the hipBLAS runtime shared libraries.
+
+Package: hipblas-dev7.1.0
+Architecture: amd64 arm64
+Section: devel
+Priority: optional
+Depends: ${misc:Depends},
+         hipblas7.1.0 (= ${binary:Version}),
+         hip-dev7.1.0,
+         rocblas-dev7.1.0,
+         hipblas-common-dev7.1.0 (>= 1.3.0)
+Description: ROCm hipBLAS development files
+ Development files for building applications using hipBLAS on AMD platforms.
+ This package contains hipBLAS development headers and CMake configuration files.

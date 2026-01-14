@@ -1,0 +1,3 @@
+opt/rocm-7.1.0/lib/libhipblas.so*
+opt/rocm-7.1.0/share/doc/hipblas/*
+

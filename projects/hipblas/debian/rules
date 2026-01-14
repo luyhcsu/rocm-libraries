@@ -1,0 +1,122 @@
+#!/usr/bin/make -f
+# See debhelper(7) (uncomment to enable)
+# output every command that modifies files on the build system.
+#export DH_VERBOSE = 1
+
+DEB_HOST_ARCH := $(shell dpkg-architecture -qDEB_HOST_ARCH)
+
+# System identifier (can be overridden via environment variable)
+DEB_SYSTEM_ID ?= kylinv11
+DEB_REVISION ?= 20
+
+# ROCm version for package (can be overridden via environment variable)
+ROCM_LIBPATCH_VERSION ?= 70100
+
+# Build directories
+HIPBLAS_BUILD_DIR = build-hipblas
+ROCM_PREFIX = /opt/rocm-7.1.0
+
+# see FEATURE AREAS in dpkg-buildflags(1)
+# Disable hardening, LTO, and PIE for build to avoid issues
+export DEB_BUILD_MAINT_OPTIONS = hardening=-all lto=-all pie=-all
+# Unset PIE-related flags that might be set by dpkg-buildflags
+unexport DEB_CFLAGS_MAINT_APPEND
+unexport DEB_CXXFLAGS_MAINT_APPEND
+unexport DEB_FFLAGS_MAINT_APPEND
+unexport DEB_LDFLAGS_MAINT_APPEND
+# Use ROCm clang compiler for host tools
+export CC := /opt/rocm-7.1.0/bin/clang
+export CXX := /opt/rocm-7.1.0/bin/clang++
+export FC := /bin/gfortran
+
+# Add system library paths for ARM64 (needed for libstdc++)
+ifeq ($(DEB_HOST_ARCH),arm64)
+  export LIBRARY_PATH := /opt/rocm-7.1.0/lib:/opt/rocm-7.1.0/lib64:/usr/lib/aarch64-linux-gnu:/usr/lib/gcc/aarch64-linux-gnu/12:$(LIBRARY_PATH)
+  export CPLUS_INCLUDE_PATH := /opt/rocm-7.1.0/include/:/usr/include/c++/12:/usr/include/aarch64-linux-gnu/c++/12:$(CPLUS_INCLUDE_PATH)
+  ARM64_LIB_FLAGS := -L/opt/rocm-7.1.0/lib -L/opt/rocm-7.1.0/lib64 -L/usr/lib/gcc/aarch64-linux-gnu/12
+  ARM64_INCLUDE_FLAGS := -isystem /opt/rocm-7.1.0/include -isystem /usr/include/aarch64-linux-gnu/c++/12
+else
+  ARM64_LIB_FLAGS :=
+  ARM64_INCLUDE_FLAGS :=
+endif
+
+%:
+	dh $@
+
+# Configure hipBLAS
+override_dh_auto_configure:
+	# Install required Python packages for build
+	python3 -m pip install CppHeaderParser || pip3 install CppHeaderParser || true
+	mkdir -p $(HIPBLAS_BUILD_DIR)
+	cd $(HIPBLAS_BUILD_DIR) && ROCM_LIBPATCH_VERSION=$(ROCM_LIBPATCH_VERSION) \
+		CFLAGS="-O3 -DNDEBUG -g0 -fno-lto" \
+		CXXFLAGS="-O3 -DNDEBUG -g0 -fno-lto" \
+		FFLAGS="-O3 -g0 -fno-lto -fno-PIE" \
+		LDFLAGS="-fno-lto -no-pie" \
+		cmake $(CURDIR) \
+		-G Ninja \
+		-DCMAKE_BUILD_TYPE=Release \
+		-DCMAKE_INSTALL_PREFIX=$(ROCM_PREFIX) \
+		-DCMAKE_C_COMPILER=$(CC) \
+		-DCMAKE_CXX_COMPILER=$(CXX) \
+		-DCMAKE_Fortran_COMPILER=$(FC) \
+		-DCMAKE_C_FLAGS="-O3 -DNDEBUG -g0 -fno-lto" \
+		-DCMAKE_CXX_FLAGS="-O3 -DNDEBUG -g0 -fno-lto" \
+		-DCMAKE_Fortran_FLAGS="-O3 -g0 -fno-lto -fno-PIE" \
+		-DCMAKE_EXE_LINKER_FLAGS="-fno-lto -no-pie" \
+		-DCMAKE_SHARED_LINKER_FLAGS="-fno-lto" \
+		-DCMAKE_MODULE_LINKER_FLAGS="-fno-lto" \
+		-DCMAKE_PREFIX_PATH="$(ROCM_PREFIX)" \
+		-DROCM_PATH="$(ROCM_PREFIX)" \
+		-DBUILD_SHARED_LIBS=ON \
+		-DBUILD_WITH_SOLVER=OFF \
+		-DBUILD_CLIENTS=OFF \
+		-DBUILD_CLIENTS_SAMPLES=OFF \
+		-DBUILD_CLIENTS_TESTS=OFF \
+		-DBUILD_CLIENTS_BENCHMARKS=OFF \
+		-DSKIP_LIBRARY=OFF \
+		-DBUILD_TESTING=OFF \
+		-DHIP_PLATFORM=amd
+	# Copy postinst and prerm scripts from build-hipblas/debian to debian/
+	@if [ -f $(HIPBLAS_BUILD_DIR)/debian/postinst ]; then \
+		cp $(HIPBLAS_BUILD_DIR)/debian/postinst debian/hipblas7.1.0.postinst; \
+		chmod +x debian/hipblas7.1.0.postinst; \
+	fi
+	@if [ -f $(HIPBLAS_BUILD_DIR)/debian/prerm ]; then \
+		cp $(HIPBLAS_BUILD_DIR)/debian/prerm debian/hipblas7.1.0.prerm; \
+		chmod +x debian/hipblas7.1.0.prerm; \
+	fi
+
+# Build hipBLAS
+override_dh_auto_build:
+	@echo "Building ROCm hipBLAS..."
+	ninja -C $(HIPBLAS_BUILD_DIR) -j $(shell nproc) || (echo "hipBLAS build failed"; exit 1)
+	@echo "hipBLAS build completed"
+
+override_dh_auto_test:
+	true
+
+# Install all components to debian/tmp
+override_dh_auto_install:
+	cd $(HIPBLAS_BUILD_DIR) && DESTDIR=$(CURDIR)/debian/tmp ninja install
+
+# Set package version via environment variable (standard debhelper way)
+override_dh_gencontrol:
+	DEB_VERSION=3.1.0.$(ROCM_LIBPATCH_VERSION)-$(DEB_REVISION)~$(DEB_SYSTEM_ID) dh_gencontrol
+
+override_dh_dwz:
+	# Skip dwz optimization (no debug info with -g0, so dwz has nothing to optimize)
+	# Exclude all files to skip dwz processing
+	dh_dwz -X*
+
+override_dh_shlibdeps:
+	# Suppress warnings about unused dependencies
+	dh_shlibdeps -- -l/opt/rocm-7.1.0/lib --ignore-missing-info --warnings=0
+
+override_dh_strip:
+	dh_strip --no-automatic-dbgsym
+
+clean:
+	rm -rf $(HIPBLAS_BUILD_DIR)
+	dh_clean
+
