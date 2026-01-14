@@ -1,0 +1,11 @@
+hipblas-common (1.3.0.70100-20~kylinv11) unstable; urgency=medium
+
+  * Initial Debian package build for ROCm hipBLAS-common
+  * Header-only library package: hipblas-common-dev7.1.0
+  * Dependencies: rocm-cmake7.1.0
+  * System identifier can be customized via DEB_SYSTEM_ID variable in debian/rules
+  * ROCm version can be customized via ROCM_LIBPATCH_VERSION variable in debian/rules
+  * Provides common files for hipBLAS and hipBLASLt libraries
+
+ -- ROCm Compiler Support <rocm.compiler.support@amd.com>  Mon, 27 Oct 2025 13:00:00 +0000
+

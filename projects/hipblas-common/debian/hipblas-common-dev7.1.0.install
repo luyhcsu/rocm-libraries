@@ -1,0 +1,5 @@
+# Development package: headers and cmake files
+opt/rocm-7.1.0/include/hipblas-common
+opt/rocm-7.1.0/lib/cmake/hipblas-common
+opt/rocm-7.1.0/share/doc/hipblas-common/*
+

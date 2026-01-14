@@ -1,0 +1,23 @@
+Source: hipblas-common
+Section: devel
+Priority: optional
+Maintainer: ROCm Compiler Support <rocm.compiler.support@amd.com>
+Build-Depends: debhelper (>= 13),
+               cmake (>= 3.11),
+               ninja-build,
+               perl,
+               git,
+               python3,
+               rocm-cmake7.1.0
+Standards-Version: 4.6.2
+Homepage: https://github.com/ROCm/hipBLAS-common
+
+Package: hipblas-common-dev7.1.0
+Architecture: amd64 arm64
+Section: devel
+Priority: optional
+Depends: ${misc:Depends}
+Description: ROCm hipBLAS-common development files
+ Header-only library providing common files for hipBLAS and hipBLASLt.
+ This package contains hipBLAS-common development headers and CMake configuration files.
+
