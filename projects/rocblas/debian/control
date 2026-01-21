@@ -40,7 +40,7 @@ Architecture: amd64 arm64
 Section: devel
 Priority: optional
 Depends: ${misc:Depends},
-         rocblas7.1.0 (= ${binary:Version}),
+         rocblas7.1.0,
          hip-dev7.1.0
 Description: ROCm rocBLAS development files
  Development files for building applications using rocBLAS on AMD platforms.
