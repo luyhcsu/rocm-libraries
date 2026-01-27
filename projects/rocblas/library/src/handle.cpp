@@ -82,6 +82,15 @@ _rocblas_handle::_rocblas_handle()
     archMajor      = arch / 100; // this may need to switch to string handling in the future
     archMajorMinor = arch / 10;
 
+    //ROCBLAS_STREAM_ORDER_ALLOC
+    const char* stream_order_alloc_env = read_env("ROCBLAS_STREAM_ORDER_ALLOC");
+
+    if(stream_order_alloc_env)
+    {
+        int stream_order_alloc_env_val = strtoul(stream_order_alloc_env, nullptr, 0);
+        stream_order_alloc             = stream_order_alloc_env_val ? true : false;
+    }
+
     //ROCBLAS_DEFAULT_ATOMICS_MODE
     const char* atomics_mode_env = read_env("ROCBLAS_DEFAULT_ATOMICS_MODE");
     if(atomics_mode_env)
@@ -94,23 +103,53 @@ _rocblas_handle::_rocblas_handle()
     if(env)
         device_memory_size = strtoul(env, nullptr, 0);
 
-    // The following allocation & free of device memory using hipMallocAsync/hipFreeAsync will allocate memory from
-    // the OS and release it to default memory pool. Further allocation of memory using hipMallocAsync
-    // will be from the memory pool and it will be faster.
     if(env && device_memory_size)
     {
+        device_memory_owner = rocblas_device_memory_ownership::rocblas_managed;
+    }
+    else
+    {
+        device_memory_owner = rocblas_device_memory_ownership::rocblas_managed;
+
+        if(!env)
+        {
+            if(t_rocblas_device_malloc_default_memory_size)
+            {
+                device_memory_size = t_rocblas_device_malloc_default_memory_size;
+                t_rocblas_device_malloc_default_memory_size = 0;
+            }
+            else
+            {
+                device_memory_size = getDefaultDeviceMemorySize();
+            }
+        }
+    }
+
+    if(!stream_order_alloc)
+    { // Allocate device memory using synchronous hipMalloc
+        if(device_memory_size)
+            THROW_IF_HIP_ERROR((hipMalloc)(&device_memory, device_memory_size));
+    }
+    else
+    {
+// hipMallocAsync and hipFreeAsync are defined in hip version 5.2.0
+// Support for default stream added in hip version 5.3.0
+#if HIP_VERSION >= 50300000
+        // The following allocation & free of device memory using hipMallocAsync/hipFreeAsync will allocate memory from
+        // the OS and release it to default memory pool. Further allocation of memory using hipMallocAsync
+        // will be from the memory pool and it will be faster.
         THROW_IF_HIP_ERROR((hipMallocAsync)(&device_memory, device_memory_size, stream));
 
         THROW_IF_HIP_ERROR((hipFreeAsync)(device_memory, stream));
-    }
-    else //uses default memory size
-    {
-        THROW_IF_HIP_ERROR((hipMallocAsync)(&device_memory, getDefaultDeviceMemorySize(), stream));
 
-        THROW_IF_HIP_ERROR((hipFreeAsync)(device_memory, stream));
+        device_memory = nullptr;
+#else
+        rocblas_cerr
+            << "rocBLAS internal error: Stream order allocation is supported on ROCm 5.3 and above."
+            << std::endl;
+        rocblas_abort();
+#endif
     }
-
-    device_memory = nullptr;
 
     // Initialize logging
     init_logging();
@@ -169,40 +208,56 @@ _rocblas_handle::~_rocblas_handle()
     {
         hipError_t hipStatus;
 
-        hipStatus = (device_memory) ? (hipFreeAsync)(device_memory, stream) : hipSuccess;
-        if(hipStatus != hipSuccess)
+        if(stream_order_alloc)
         {
-            rocblas_cerr << "rocBLAS error during freeing of allocated memory in handle "
-                            "destructor (stream order allocation): "
-                         << rocblas_status_to_string(
-                                rocblas_internal_convert_hip_to_rocblas_status(hipStatus))
-                         << std::endl;
-            rocblas_abort();
-        };
+            hipStatus = (device_memory) ? (hipFreeAsync)(device_memory, stream) : hipSuccess;
+            if(hipStatus != hipSuccess)
+            {
+                rocblas_cerr << "rocBLAS error during freeing of allocated memory in handle "
+                                "destructor (stream order allocation): "
+                             << rocblas_status_to_string(
+                                    rocblas_internal_convert_hip_to_rocblas_status(hipStatus))
+                             << std::endl;
+                rocblas_abort();
+            };
 
-        hipMemPool_t mem_pool;
-        int          device;
-        hipStatus = hipGetDevice(&device);
-        if(hipStatus != hipSuccess)
-        {
-            rocblas_cerr << "rocBLAS error retreiving the device (deviceID: " << device << ")"
-                         << std::endl;
-            rocblas_abort();
+            hipMemPool_t mem_pool;
+            int          device;
+            hipStatus = hipGetDevice(&device);
+            if(hipStatus != hipSuccess)
+            {
+                rocblas_cerr << "rocBLAS error retreiving the device (deviceID: " << device << ")"
+                             << std::endl;
+                rocblas_abort();
+            }
+            hipStatus = hipDeviceGetDefaultMemPool(&mem_pool, device);
+            if(hipStatus != hipSuccess)
+            {
+                rocblas_cerr << "rocBLAS error retreiving the device's memory pool (deviceID: "
+                             << device << ")" << std::endl;
+                rocblas_abort();
+            }
+            //Releases device memory back to OS
+            hipStatus = hipMemPoolTrimTo(mem_pool, 0);
+            if(hipStatus != hipSuccess)
+            {
+                rocblas_cerr << "rocBLAS error releasing the device's memory pool (deviceID: " << device
+                             << ")" << std::endl;
+                rocblas_abort();
+            }
         }
-        hipStatus = hipDeviceGetDefaultMemPool(&mem_pool, device);
-        if(hipStatus != hipSuccess)
+        else
         {
-            rocblas_cerr << "rocBLAS error retreiving the device's memory pool (deviceID: "
-                         << device << ")" << std::endl;
-            rocblas_abort();
-        }
-        //Releases device memory back to OS
-        hipStatus = hipMemPoolTrimTo(mem_pool, 0);
-        if(hipStatus != hipSuccess)
-        {
-            rocblas_cerr << "rocBLAS error releasing the device's memory pool (deviceID: " << device
-                         << ")" << std::endl;
-            rocblas_abort();
+            hipStatus = (device_memory) ? (hipFree)(device_memory) : hipSuccess;
+            if(hipStatus != hipSuccess)
+            {
+                rocblas_cerr << "rocBLAS error during freeing of allocated memory in handle "
+                                "destructor: "
+                             << rocblas_status_to_string(
+                                    rocblas_internal_convert_hip_to_rocblas_status(hipStatus))
+                             << std::endl;
+                rocblas_abort();
+            }
         }
     }
 
@@ -452,7 +507,14 @@ static rocblas_status free_existing_device_memory(rocblas_handle handle)
     if(handle->device_memory
        && handle->device_memory_owner != rocblas_device_memory_ownership::user_owned)
     {
-        RETURN_IF_HIP_ERROR((hipFreeAsync)(handle->device_memory, handle->stream));
+        if(handle->stream_order_alloc)
+        {
+            RETURN_IF_HIP_ERROR((hipFreeAsync)(handle->device_memory, handle->stream));
+        }
+        else
+        {
+            RETURN_IF_HIP_ERROR((hipFree)(handle->device_memory));
+        }
     }
 
     // Clear the memory size and address, and set the memory to be rocBLAS-managed

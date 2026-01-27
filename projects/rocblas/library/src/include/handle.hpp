@@ -609,13 +609,26 @@ private:
                 if(!size)
                     return decltype(pointers)(sizeof...(sizes));
 
-                hipError_t hipStatus = hipMallocAsync(&dev_mem, size, stream_in_use);
-
-                if(hipStatus != hipSuccess)
+                hipError_t hipStatus;
+                if(handle->stream_order_alloc)
                 {
-                    success = false;
-                    rocblas_cerr << " rocBLAS internal error: hipMallocAsync() failed to allocate memory of size : " << size << std::endl;
-                    return decltype(pointers)(sizeof...(sizes));
+                    hipStatus = hipMallocAsync(&dev_mem, size, stream_in_use);
+                    if(hipStatus != hipSuccess)
+                    {
+                        success = false;
+                        rocblas_cerr << " rocBLAS internal error: hipMallocAsync() failed to allocate memory of size : " << size << std::endl;
+                        return decltype(pointers)(sizeof...(sizes));
+                    }
+                }
+                else
+                {
+                    hipStatus = hipMalloc(&dev_mem, size);
+                    if(hipStatus != hipSuccess)
+                    {
+                        success = false;
+                        rocblas_cerr << " rocBLAS internal error: hipMalloc() failed to allocate memory of size : " << size << std::endl;
+                        return decltype(pointers)(sizeof...(sizes));
+                    }
                 }
                 addr = static_cast<char*>(dev_mem);
             }
@@ -664,7 +677,15 @@ private:
         {
             if( handle->device_memory_owner == rocblas_device_memory_ownership::rocblas_managed)
             {
-                bool status = hipMallocAsync(&dev_mem, size, stream_in_use) == hipSuccess ;
+                bool status;
+                if(handle->stream_order_alloc)
+                {
+                    status = hipMallocAsync(&dev_mem, size, stream_in_use) == hipSuccess;
+                }
+                else
+                {
+                    status = hipMalloc(&dev_mem, size) == hipSuccess;
+                }
 
                 for(auto i= 0 ; i < count ; i++)
                     pointers.push_back(status ? dev_mem : nullptr);
@@ -725,12 +746,26 @@ private:
                 {
                         if(dev_mem)
                         {
-                            bool status = hipFreeAsync(dev_mem, stream_in_use) == hipSuccess ;
-                            if(!status)
+                            bool status;
+                            if(handle->stream_order_alloc)
                             {
-                                rocblas_cerr << " rocBLAS internal error: hipFreeAsync() Failed, "
-                                "device memory could not be released to default memory pool" << std::endl;
-                                rocblas_abort();
+                                status = hipFreeAsync(dev_mem, stream_in_use) == hipSuccess;
+                                if(!status)
+                                {
+                                    rocblas_cerr << " rocBLAS internal error: hipFreeAsync() Failed, "
+                                    "device memory could not be released to default memory pool" << std::endl;
+                                    rocblas_abort();
+                                }
+                            }
+                            else
+                            {
+                                status = hipFree(dev_mem) == hipSuccess;
+                                if(!status)
+                                {
+                                    rocblas_cerr << " rocBLAS internal error: hipFree() Failed, "
+                                    "device memory could not be released" << std::endl;
+                                    rocblas_abort();
+                                }
                             }
                             dev_mem = nullptr;
                         }
