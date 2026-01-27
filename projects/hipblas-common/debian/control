@@ -13,7 +13,7 @@ Standards-Version: 4.6.2
 Homepage: https://github.com/ROCm/hipBLAS-common
 
 Package: hipblas-common-dev7.1.0
-Architecture: amd64 arm64
+Architecture: amd64
 Section: devel
 Priority: optional
 Depends: ${misc:Depends}

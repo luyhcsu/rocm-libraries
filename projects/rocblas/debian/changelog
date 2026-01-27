@@ -1,3 +1,17 @@
+rocblas (5.1.0.70100-26~kylinv11) unstable; urgency=medium
+
+  * Restrict to amd64 architecture only (ROCm 7.1.0 unsupported on ARM)
+
+ -- ROCm Compiler Support <rocm.compiler.support@amd.com>  Mon, 26 Jan 2026 13:00:00 +0000
+
+rocblas (5.1.0.70100-25~kylinv11) unstable; urgency=medium
+
+  * Add fallback to hipMalloc when hipMallocAsync is not supported
+  * Default memory allocation method changed from hipMallocAsync to hipMalloc
+  * Use ROCBLAS_STREAM_ORDER_ALLOC=1 environment variable to enable async allocation
+
+ -- ROCm Compiler Support <rocm.compiler.support@amd.com>  Wed, 21 Jan 2026 10:00:00 +0000
+
 rocblas (5.1.0.70100-20~kylinv11) unstable; urgency=medium
 
   * Initial Debian package build for ROCm rocBLAS

@@ -23,7 +23,7 @@ Standards-Version: 4.6.2
 Homepage: https://github.com/ROCm/rocBLAS
 
 Package: rocblas7.1.0
-Architecture: amd64 arm64
+Architecture: amd64
 Section: devel
 Priority: optional
 Depends: ${shlibs:Depends}, ${misc:Depends},
@@ -36,12 +36,14 @@ Description: ROCm rocBLAS runtime library
  This package contains the rocBLAS runtime shared libraries.
 
 Package: rocblas-dev7.1.0
-Architecture: amd64 arm64
+Architecture: amd64
 Section: devel
 Priority: optional
 Depends: ${misc:Depends},
+         hip-runtime7.1.0,
          rocblas7.1.0,
-         hip-dev7.1.0
+         hip-dev7.1.0,
+         comgr-7.1.0
 Description: ROCm rocBLAS development files
  Development files for building applications using rocBLAS on AMD platforms.
  This package contains rocBLAS development headers and CMake configuration files.

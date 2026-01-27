@@ -17,7 +17,7 @@ Build-Depends: debhelper (>= 13),
                comgr-7.1.0,
                hsa-rocr-dev7.1.0,
                rocblas-dev7.1.0,
-               hipblas-common-dev7.1.0 (>= 1.3.0),
+               hipblas-common-dev7.1.0,
                libnuma-dev,
                libtinfo-dev | libtinfo6,
                zlib1g-dev,
@@ -26,7 +26,7 @@ Standards-Version: 4.6.2
 Homepage: https://github.com/ROCm/hipBLAS
 
 Package: hipblas7.1.0
-Architecture: amd64 arm64
+Architecture: amd64
 Section: devel
 Priority: optional
 Depends: ${shlibs:Depends}, ${misc:Depends},
@@ -34,14 +34,13 @@ Depends: ${shlibs:Depends}, ${misc:Depends},
          hip-runtime7.1.0,
          hsa-rocr7.1.0,
          comgr-7.1.0,
-         rocblas7.1.0,
-         hipblas-common-dev7.1.0 (>= 1.3.0)
+         rocblas7.1.0
 Description: ROCm hipBLAS runtime library
  Library providing BLAS routines marshalling layer for AMD GPUs.
  This package contains the hipBLAS runtime shared libraries.
 
 Package: hipblas-dev7.1.0
-Architecture: amd64 arm64
+Architecture: amd64
 Section: devel
 Priority: optional
 Depends: ${misc:Depends},
